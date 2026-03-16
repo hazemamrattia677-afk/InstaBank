@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إيصال تحويل | InstaBank</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background: #070b14; font-family: 'Cairo', sans-serif; color: white; transition: background 0.3s; }
+        .receipt-card { background: white; color: #1e293b; border-radius: 2.5rem; position: relative; overflow: hidden; }
+        
+        /* تأثير التقطيع في جانب الإيصال */
+        .receipt-card::before, .receipt-card::after {
+            content: ''; position: absolute; bottom: 100px; width: 26px; height: 26px; 
+            background: #070b14; border-radius: 50%; z-index: 10;
+        }
+        .receipt-card::before { left: -13px; }
+        .receipt-card::after { right: -13px; }
+        
+        .line-dashed { border-top: 2px dashed #e2e8f0; margin: 25px 0; position: relative; }
+
+        /* إخفاء الأزرار عند الطباعة */
+        @media print {
+            body { background: white !important; }
+            .no-print { display: none !important; }
+            .receipt-card { shadow: none !important; border: 1px solid #eee; }
+            .receipt-card::before, .receipt-card::after { background: white !important; }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-6">
+
+    <div id="receiptContent" class="w-full max-w-sm animate-in fade-in duration-500">
+        <div class="receipt-card p-8 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+            <div class="flex justify-center mb-4">
+                <div class="bg-purple-600 w-10 h-10 rounded-lg flex items-center justify-center text-white shadow-lg">
+                    <i class="fas fa-university text-sm"></i>
+                </div>
+            </div>
+
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <h2 class="text-xl font-bold text-gray-800">عملية ناجحة</h2>
+                <p class="text-gray-400 text-[11px]" id="rDate">--/--/----</p>
+            </div>
+
+            <div class="text-center mb-8">
+                <span class="text-xs text-gray-400 block mb-1">المبلغ المحول</span>
+                <div class="text-4xl font-bold text-purple-700">
+                    <span id="rAmount">0.00</span> <span class="text-sm font-normal text-gray-500 mr-1">ج.م</span>
+                </div>
+            </div>
+
+            <div class="space-y-4 px-2">
+                <div class="flex justify-between items-center text-sm">
+                    <span class="text-gray-400">من</span>
+                    <span class="font-bold text-gray-700" id="rFromName">جاري التحميل...</span>
+                </div>
+                <div class="flex justify-between items-center text-[11px] text-gray-400 -mt-2">
+                    <span>رقم الحساب</span>
+                    <span id="rFromId" class="font-mono">****</span>
+                </div>
+
+                <div class="line-dashed"></div>
+
+                <div class="flex justify-between items-center text-sm">
+                    <span class="text-gray-400">إلى</span>
+                    <span class="font-bold text-purple-600" id="rToName">جاري التحميل...</span>
+                </div>
+                <div class="flex justify-between items-center text-[11px] text-gray-400 -mt-2">
+                    <span>رقم الهاتف</span>
+                    <span id="rToPhone" class="font-mono">****</span>
+                </div>
+            </div>
+
+            <div class="mt-12 text-center border-t border-gray-50 pt-6">
+                <p class="text-[9px] text-gray-300 uppercase tracking-[0.2em] mb-3">InstaBank Digital Verification</p>
+                <div class="bg-gray-50 p-2 inline-block rounded-xl">
+                    <img id="qrCode" src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=InstaBank" class="w-16 h-16 grayscale opacity-50">
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-8 flex gap-3 no-print">
+            <button onclick="window.location.href='dashboard.html'" class="flex-1 bg-white/5 border border-white/10 p-4 rounded-2xl font-bold hover:bg-white/10 transition flex items-center justify-center gap-2">
+                <i class="fas fa-home text-sm"></i>
+                الرئيسية
+            </button>
+            <button onclick="handleDownload()" class="flex-1 bg-purple-600 p-4 rounded-2xl font-bold shadow-xl shadow-purple-600/30 transition active:scale-95 flex items-center justify-center gap-2">
+                <i class="fas fa-camera text-sm"></i>
+                حفظ الإيصال
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 1. جلب البيانات من الـ LocalStorage
+        const receiptData = JSON.parse(localStorage.getItem('last_tx'));
+
+        if (receiptData) {
+            document.getElementById('rAmount').innerText = receiptData.amount.toLocaleString();
+            document.getElementById('rDate').innerText = receiptData.date;
+            document.getElementById('rFromName').innerText = receiptData.fromName;
+            document.getElementById('rFromId').innerText = receiptData.fromNid;
+            document.getElementById('rToName').innerText = receiptData.toName;
+            document.getElementById('rToPhone').innerText = receiptData.toPhone;
+            
+            // تحديث الـ QR كود ببيانات المعاملة
+            const qrText = `InstaBank: ${receiptData.amount} EGP to ${receiptData.toName}`;
+            document.getElementById('qrCode').src = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(qrText)}`;
+        } else {
+            // لو مفيش بيانات ارجع للرئيسية
+            window.location.href = 'dashboard.html';
+        }
+
+        // 2. دالة التحميل الذكي
+        function handleDownload() {
+            // تغيير لون الخلفية للحظة قبل الطباعة لضمان أفضل شكل
+            document.body.style.background = "#fff";
+            setTimeout(() => {
+                window.print();
+                document.body.style.background = "#070b14";
+            }, 100);
+        }
+    </script>
+</body>
+</html>

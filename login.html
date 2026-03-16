@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InstaBank | الدخول برقم الهاتف</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+
+    <style>
+        body { background: #070b14; font-family: 'Cairo', sans-serif; color: white; }
+        .glass { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); }
+        
+        :focus {
+            outline: none !important;
+            border: 2px solid #a855f7 !important;
+            box-shadow: 0 0 15px rgba(168, 85, 247, 0.4) !important;
+            transform: scale(1.02);
+            transition: all 0.2s ease;
+        }
+
+        /* تأثير بسيط عند الضغط على اللوجو */
+        .logo-active:active {
+            transform: scale(0.9);
+            filter: brightness(1.2);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4 overflow-hidden" onload="initWelcome()">
+
+    <div class="glass p-8 rounded-[2.5rem] w-full max-w-md shadow-2xl relative text-center">
+        <div class="mb-8">
+            <div onclick="adminShortcut()" class="logo-active w-16 h-16 bg-purple-600 rounded-2xl flex items-center justify-center shadow-lg shadow-purple-600/30 mx-auto mb-4 cursor-pointer transition-all">
+                <i class="fas fa-university text-2xl text-white"></i>
+            </div>
+            <h2 class="text-2xl font-bold">مرحباً بك في InstaBank</h2>
+            <p class="text-gray-500 text-xs mt-2">سجل دخولك بواسطة رقم الموبايل</p>
+        </div>
+        
+        <div class="space-y-4 text-right">
+            <div>
+                <label class="text-[10px] text-gray-400 mr-2">رقم الهاتف</label>
+                <input type="number" id="phone" placeholder="01xxxxxxxxx" 
+                    class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none transition-all text-center font-bold tracking-widest">
+            </div>
+            
+            <div class="relative">
+                <label class="text-[10px] text-gray-400 mr-2">كلمة المرور</label>
+                <input type="password" id="pass" placeholder="••••••••" 
+                    class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none transition-all text-center">
+                <button type="button" onclick="togglePassword()" class="absolute left-4 bottom-4 text-gray-500 hover:text-white" tabindex="-1">
+                    <i id="toggleIcon" class="fas fa-eye-slash"></i>
+                </button>
+            </div>
+            
+            <div class="text-left">
+                <button onclick="openForgotModal()" class="text-[11px] text-purple-400 hover:text-purple-300 transition-colors">نسيت كلمة المرور؟</button>
+            </div>
+
+            <button onclick="showTerms()" id="loginBtn" class="w-full bg-purple-600 p-4 rounded-2xl font-bold hover:bg-purple-700 active:scale-95 transition-all shadow-xl shadow-purple-600/20 text-lg">تسجيل الدخول</button>
+        </div>
+
+        <div class="mt-8 text-center text-sm text-gray-400">
+            ليس لديك حساب؟ <a href="signup.html" class="text-purple-400 font-bold hover:underline">انضم إلينا الآن</a>
+        </div>
+    </div>
+
+    <div id="termsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 text-right">
+        <div class="bg-[#1e293b] border border-white/10 p-8 rounded-[2.5rem] max-w-sm w-full">
+            <i class="fas fa-shield-halved text-4xl text-purple-500 mb-4 block text-center"></i>
+            <h3 class="text-xl font-bold mb-2 text-center">اتفاقية الأمان</h3>
+            <p class="text-gray-400 text-sm mb-6 leading-relaxed">يرجى التأكد من عدم مشاركة بيانات دخولك. نظامنا يتطلب رمز تحقق (OTP) للمتابعة.</p>
+            <div class="flex gap-3">
+                <button onclick="handleLogin()" class="flex-1 bg-purple-600 p-3 rounded-xl font-bold hover:bg-purple-700">موافق</button>
+                <button onclick="document.getElementById('termsModal').classList.add('hidden')" class="flex-1 bg-white/5 p-3 rounded-xl hover:bg-white/10">تراجع</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // إعدادات Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyBpASxwvSTdpmRZxq95r_jIxPgUz5tuKGU",
+            authDomain: "insta-bank-21e98.firebaseapp.com",
+            databaseURL: "https://insta-bank-21e98-default-rtdb.firebaseio.com/",
+            projectId: "insta-bank-21e98",
+            storageBucket: "insta-bank-21e98.firebasestorage.app",
+            messagingSenderId: "115366060748",
+            appId: "1:115366060748:web:1caa4fcd8e3ecc0beed869"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // نظام الضغط السري 6 مرات للدخول للأدمن
+        let clickCount = 0;
+        let lastClickTime = 0;
+
+        function adminShortcut() {
+            const currentTime = new Date().getTime();
+            // إذا زاد الوقت بين الضغطات عن ثانية، صفر العداد
+            if (currentTime - lastClickTime > 1000) {
+                clickCount = 0;
+            }
+            clickCount++;
+            lastClickTime = currentTime;
+
+            if (clickCount === 6) {
+                clickCount = 0;
+                window.location.href = 'admin.html';
+            }
+        }
+
+        function speak(text) {
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.lang = 'ar-EG';
+            window.speechSynthesis.speak(msg);
+        }
+
+        function initWelcome() {
+            setTimeout(() => { speak("مرحباً بك في إنستا بنك، سجل دخولك برقم الهاتف"); }, 500);
+        }
+
+        function togglePassword() {
+            const pass = document.getElementById('pass');
+            const icon = document.getElementById('toggleIcon');
+            pass.type = pass.type === 'password' ? 'text' : 'password';
+            icon.className = pass.type === 'password' ? 'fas fa-eye-slash' : 'fas fa-eye';
+        }
+
+        function showTerms() {
+            if(!document.getElementById('phone').value || !document.getElementById('pass').value) {
+                speak("من فضلك أدخل رقم الهاتف وكلمة المرور");
+                return alert("أكمل البيانات أولاً!");
+            }
+            document.getElementById('termsModal').classList.remove('hidden');
+        }
+
+        async function handleLogin() {
+            document.getElementById('termsModal').classList.add('hidden');
+            const phone = document.getElementById('phone').value;
+            const pass = document.getElementById('pass').value;
+            const btn = document.getElementById('loginBtn');
+
+            btn.innerHTML = '<i class="fas fa-circle-notch animate-spin"></i> جاري التحقق...';
+            btn.disabled = true;
+
+            db.ref('users').orderByChild('phone').equalTo(phone).once('value', (snapshot) => {
+                if (snapshot.exists()) {
+                    const userKey = Object.keys(snapshot.val())[0];
+                    const userData = snapshot.val()[userKey];
+
+                    if (userData.password === pass) {
+                        speak("بيانات صحيحة، جاري تحويلك لصفحة التحقق");
+                        const tempLoginData = {
+                            nid: userKey,
+                            type: 'existing_user_login'
+                        };
+                        localStorage.setItem('temp_user_data', JSON.stringify(tempLoginData));
+                        setTimeout(() => { window.location.href = 'otp.html'; }, 1000);
+                    } else {
+                        speak("كلمة المرور غير صحيحة");
+                        alert("كلمة المرور غير صحيحة!");
+                        resetBtn();
+                    }
+                } else {
+                    speak("هذا الرقم غير مسجل");
+                    alert("رقم الهاتف غير مسجل!");
+                    resetBtn();
+                }
+            }).catch(e => { speak("خطأ في الاتصال"); resetBtn(); });
+        }
+
+        function resetBtn() {
+            const btn = document.getElementById('loginBtn');
+            btn.innerHTML = 'تسجيل الدخول';
+            btn.disabled = false;
+        }
+    </script>
+</body>
+</html>

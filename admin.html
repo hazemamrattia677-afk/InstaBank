@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InstaBank | لوحة الإدارة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+
+    <style>
+        body { background: #0f172a; font-family: 'Cairo', sans-serif; color: white; }
+        .admin-card { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); }
+        tr { transition: all 0.2s; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+        tr:hover { background: rgba(255, 255, 255, 0.03); }
+        #adminContent { display: none; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="adminLogin" class="fixed inset-0 z-[100] bg-[#0f172a] flex items-center justify-center p-4">
+        <div class="admin-card p-8 rounded-[2.5rem] w-full max-w-sm text-center">
+            <div class="w-16 h-16 bg-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-purple-600/20">
+                <i class="fas fa-lock text-white text-2xl"></i>
+            </div>
+            <h2 class="text-2xl font-bold mb-2">دخول المسؤول</h2>
+            <p class="text-gray-400 mb-6 text-sm">برجاء إدخال كلمة سر الإدارة</p>
+            <input type="password" id="adminPassInput" placeholder="****" 
+                class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl text-center mb-4 outline-none focus:border-purple-500 font-bold text-xl">
+            <button onclick="verifyAdmin()" class="w-full bg-purple-600 p-4 rounded-2xl font-bold hover:bg-purple-700 transition">دخول</button>
+            <button onclick="window.location.href='dashboard.html'" class="mt-4 text-gray-500 text-sm">رجوع للرئيسية</button>
+        </div>
+    </div>
+
+    <div id="adminContent" class="max-w-6xl mx-auto">
+        <div class="flex justify-between items-center mb-10">
+            <div>
+                <h1 class="text-3xl font-bold text-purple-400">لوحة تحكم الإدارة</h1>
+                <p class="text-gray-400">إدارة المستخدمين وشحن الأرصدة</p>
+            </div>
+            <button onclick="window.location.href='dashboard.html'" class="bg-white/10 p-3 rounded-xl hover:bg-white/20 transition">
+                <i class="fas fa-home ml-2"></i>الرئيسية
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="admin-card p-6 rounded-3xl text-center">
+                <p class="text-gray-400 text-sm">إجمالي المستخدمين</p>
+                <h3 id="totalUsers" class="text-2xl font-bold mt-2">0</h3>
+            </div>
+            <div class="admin-card p-6 rounded-3xl text-center border-green-500/20">
+                <p class="text-gray-400 text-sm">إجمالي الودائع</p>
+                <h3 id="totalBankBalance" class="text-2xl font-bold mt-2 text-green-400">0 ج.م</h3>
+            </div>
+        </div>
+
+        <div class="admin-card rounded-[2rem] overflow-hidden">
+            <div class="p-6 border-b border-white/10 flex flex-col md:flex-row justify-between gap-4">
+                <h2 class="text-xl font-bold">قائمة المستخدمين</h2>
+                <input type="text" id="adminSearch" oninput="searchUsers()" placeholder="بحث بالاسم، الرقم القومي، أو الهاتف..." 
+                    class="bg-white/5 border border-white/10 p-3 rounded-xl outline-none focus:border-purple-500 w-full md:w-80 text-center">
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-right">
+                    <thead class="bg-white/5 text-gray-400 text-sm">
+                        <tr>
+                            <th class="p-4">الاسم بالكامل</th>
+                            <th class="p-4">رقم الهاتف</th> <th class="p-4">الرقم القومي (NID)</th>
+                            <th class="p-4">الرصيد الحالي</th>
+                            <th class="p-4">كلمة السر</th>
+                            <th class="p-4 text-center">الإجراءات والتحكم</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="editModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-[#1e293b] p-8 rounded-[2.5rem] w-full max-w-sm border border-white/10 text-center">
+            <h3 class="text-xl font-bold mb-4">تعديل كلمة السر</h3>
+            <p id="targetUserName" class="text-purple-400 text-sm mb-6"></p>
+            <input type="text" id="newPassword" placeholder="كلمة السر الجديدة" 
+                class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl text-center mb-6 outline-none focus:border-purple-500 font-bold">
+            <div class="flex gap-3">
+                <button onclick="saveNewPassword()" class="flex-1 bg-purple-600 p-4 rounded-2xl font-bold">حفظ</button>
+                <button onclick="closeModal('editModal')" class="flex-1 bg-white/5 p-4 rounded-2xl font-bold">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="depositModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-[#0f172a] p-8 rounded-[2.5rem] w-full max-w-sm border border-green-500/20 text-center">
+            <i class="fas fa-coins text-4xl text-green-400 mb-4"></i>
+            <h3 class="text-xl font-bold mb-1 text-green-400">إيداع رصيد</h3>
+            <p id="depositUserName" class="text-gray-400 text-sm mb-6"></p>
+            <input type="number" id="depositAmount" placeholder="المبلغ (ج.م)" 
+                class="w-full bg-white/5 border border-white/10 p-5 rounded-2xl text-center mb-6 outline-none focus:border-green-500 font-bold text-2xl text-green-400">
+            <div class="flex gap-3">
+                <button onclick="saveDeposit()" class="flex-1 bg-green-600 p-4 rounded-2xl font-bold">تأكيد الشحن</button>
+                <button onclick="closeModal('depositModal')" class="flex-1 bg-white/5 p-4 rounded-2xl font-bold">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBpASxwvSTdpmRZxq95r_jIxPgUz5tuKGU",
+            authDomain: "insta-bank-21e98.firebaseapp.com",
+            databaseURL: "https://insta-bank-21e98-default-rtdb.firebaseio.com/",
+            projectId: "insta-bank-21e98",
+            storageBucket: "insta-bank-21e98.firebasestorage.app",
+            messagingSenderId: "115366060748",
+            appId: "1:115366060748:web:1caa4fcd8e3ecc0beed869"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentActiveNid = "";
+
+        function verifyAdmin() {
+            const pass = document.getElementById('adminPassInput').value;
+            if (pass === "2026") {
+                document.getElementById('adminLogin').style.display = 'none';
+                document.getElementById('adminContent').style.display = 'block';
+                loadUsers();
+            } else { alert("كلمة سر المسؤول خاطئة!"); }
+        }
+
+        function loadUsers() {
+            db.ref('users').on('value', (snapshot) => {
+                const users = snapshot.val();
+                const tableBody = document.getElementById('usersTable');
+                tableBody.innerHTML = "";
+                let totalBal = 0; let userCount = 0;
+
+                for (let nid in users) {
+                    const user = users[nid];
+                    totalBal += (user.balance || 0); userCount++;
+                    // أضفنا رقم الهاتف في عمود جديد وفي وسم البحث
+                    tableBody.innerHTML += `
+                        <tr class="user-row" data-search="${user.fullName} ${nid} ${user.phone}">
+                            <td class="p-4 font-bold text-sm">${user.fullName}</td>
+                            <td class="p-4 text-blue-400 font-mono text-sm">${user.phone || 'غير مسجل'}</td>
+                            <td class="p-4 text-gray-400 font-mono text-xs">${nid}</td>
+                            <td class="p-4 text-green-400 font-bold">${(user.balance || 0).toLocaleString()} ج.م</td>
+                            <td class="p-4 text-orange-400 font-bold text-sm">${user.password}</td>
+                            <td class="p-4 text-center">
+                                <div class="flex gap-2 justify-center">
+                                    <button onclick="openDepositModal('${nid}', '${user.fullName}')" class="bg-green-600/20 text-green-400 p-2 px-3 rounded-lg text-xs hover:bg-green-600 hover:text-white transition">شحن</button>
+                                    <button onclick="openEditModal('${nid}', '${user.fullName}')" class="bg-blue-600/20 text-blue-400 p-2 px-3 rounded-lg text-xs hover:bg-blue-600 hover:text-white transition">تعديل</button>
+                                    <button onclick="deleteUser('${nid}')" class="bg-red-600/20 text-red-400 p-2 px-3 rounded-lg text-xs hover:bg-red-600 hover:text-white transition">حذف</button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }
+                document.getElementById('totalUsers').innerText = userCount;
+                document.getElementById('totalBankBalance').innerText = totalBal.toLocaleString() + " ج.م";
+            });
+        }
+
+        function openDepositModal(nid, name) {
+            currentActiveNid = nid;
+            document.getElementById('depositUserName').innerText = "شحن حساب: " + name;
+            document.getElementById('depositModal').classList.remove('hidden');
+            document.getElementById('depositAmount').focus();
+        }
+
+        async function saveDeposit() {
+            const amount = parseFloat(document.getElementById('depositAmount').value);
+            if (!amount || amount <= 0) return alert("برجاء إدخال مبلغ صحيح!");
+            try {
+                const snap = await db.ref('users/' + currentActiveNid).once('value');
+                const user = snap.val();
+                const newBalance = (user.balance || 0) + amount;
+                await db.ref('users/' + currentActiveNid).update({ balance: newBalance });
+                await db.ref('transactions/' + currentActiveNid).push({
+                    type: "إيداع بنكي (من الإدارة)",
+                    amount: amount,
+                    date: new Date().toLocaleString('ar-EG')
+                });
+                alert(`تم شحن ${amount} ج.م بنجاح لـ ${user.fullName}`);
+                closeModal('depositModal');
+                document.getElementById('depositAmount').value = "";
+            } catch (e) { alert("حدث خطأ أثناء الشحن!"); }
+        }
+
+        function openEditModal(nid, name) {
+            currentActiveNid = nid;
+            document.getElementById('targetUserName').innerText = "تعديل حساب: " + name;
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        async function saveNewPassword() {
+            const newPass = document.getElementById('newPassword').value;
+            if (!newPass) return;
+            await db.ref('users/' + currentActiveNid).update({ password: newPass });
+            alert("تم تغيير كلمة السر بنجاح ✅");
+            closeModal('editModal');
+            document.getElementById('newPassword').value = "";
+        }
+
+        async function deleteUser(nid) {
+            if(confirm("هل أنت متأكد من حذف هذا المستخدم نهائياً؟")) {
+                await db.ref('users/' + nid).remove();
+                await db.ref('transactions/' + nid).remove();
+                alert("تم حذف العميل وبياناته.");
+            }
+        }
+
+        function searchUsers() {
+            const query = document.getElementById('adminSearch').value.toLowerCase();
+            document.querySelectorAll('.user-row').forEach(row => {
+                row.style.display = row.getAttribute('data-search').toLowerCase().includes(query) ? "" : "none";
+            });
+        }
+    </script>
+</body>
+</html>
